@@ -5,10 +5,12 @@ import io
 import json
 import datetime
 import threading
+import logging
+import uuid
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Response, status
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Response, status, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -20,6 +22,16 @@ from .config import DEFAULT_RAG_PATH, DEFAULT_MAPPING_PATH
 
 
 # ============================================================
+# LOGGER SETUP
+# ============================================================
+
+LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+
+logger = logging.getLogger("FSD_TO_UDD")
+
+
+# ============================================================
 # FASTAPI APP
 # ============================================================
 
@@ -27,6 +39,7 @@ app = FastAPI(
     title="FSD → UDD Generator (BackgroundTasks style)",
     version="4.0"
 )
+
 
 # ============================================================
 # Request Model
@@ -51,20 +64,13 @@ def _today_iso() -> str:
 
 
 # ============================================================
-# Utility — Convert generate_udd_sections → builder format
+# UTILITY — Convert pairs to document builder format
 # ============================================================
 
 def _pairs_to_builder_structures(
     pairs: List[Tuple[str, str]]
 ) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
-    """
-    generate_udd_sections returns:
-        [("Purpose", "text..."), ("Scope", "text...")]
 
-    build_document requires:
-        content_list = [{"section_name": title, "content": text}]
-        sections     = [{"title": title}]
-    """
     content_list = []
     sections = []
 
@@ -76,7 +82,7 @@ def _pairs_to_builder_structures(
 
 
 # ============================================================
-# Core DOCX Generator
+# CORE DOCX GENERATOR (LOGGING ADDED)
 # ============================================================
 
 def _generate_docx_bytes(
@@ -86,43 +92,75 @@ def _generate_docx_bytes(
     title: str
 ) -> bytes:
 
-    # Load RAG knowledge
+    trace_id = uuid.uuid4().hex[:8]
+    logger.info(f"[{trace_id}] 🔍 Starting DOCX generation")
+
+    # --------------------------------------------------------
+    # LOAD RAG
+    # --------------------------------------------------------
+    logger.info(f"[{trace_id}] Loading RAG file: {rag_path}")
     rag_sections = load_rag_sections(rag_path)
+    logger.info(f"[{trace_id}] RAG file loaded with {len(rag_sections)} sections")
 
-    # Section mapper
+    # --------------------------------------------------------
+    # LOAD SECTION MAPPER
+    # --------------------------------------------------------
+    logger.info(f"[{trace_id}] Loading section mapper: {mapping_path}")
     mapper = SectionMapper(mapping_path)
+    logger.info(f"[{trace_id}] Mapper loaded successfully")
 
-    # Generate UDD content pairs
+    # --------------------------------------------------------
+    # GENERATE UDD SECTIONS
+    # --------------------------------------------------------
+    logger.info(f"[{trace_id}] Running generate_udd_sections()")
     pairs: List[Tuple[str, str]] = generate_udd_sections(
         fsd_text,
         rag_sections,
         mapper
     )
+    logger.info(f"[{trace_id}] LLM returned {len(pairs)} sections")
 
-    # Convert pairs → structures expected by builder
+    for i, (title, text) in enumerate(pairs):
+        status = "FOUND" if text.strip() else "EMPTY/MISSING"
+        logger.info(f"[{trace_id}] ▸ Section[{i}] '{title}' — {status}")
+
+    # --------------------------------------------------------
+    # CONVERT FORMAT FOR DOCX BUILDER
+    # --------------------------------------------------------
     content_list, section_list = _pairs_to_builder_structures(pairs)
 
-    # Build DOCX document
+    # --------------------------------------------------------
+    # BUILD DOCUMENT
+    # --------------------------------------------------------
+    logger.info(f"[{trace_id}] Building DOCX document...")
     doc = build_document(
         content=content_list,
         sections=section_list,
         flow_diagram_agent=None,
         diagram_dir="diagrams"
     )
+    logger.info(f"[{trace_id}] DOCX build completed")
 
-    # Return raw bytes
+    # --------------------------------------------------------
+    # RETURN BYTES
+    # --------------------------------------------------------
     buff = io.BytesIO()
     doc.save(buff)
     buff.seek(0)
+
+    logger.info(f"[{trace_id}] DOCX bytes ready for output")
 
     return buff.read()
 
 
 # ============================================================
-# Background Job Runner
+# BACKGROUND JOB RUNNER
 # ============================================================
 
 def _run_job(job_id: str, req: GenerateRequest) -> None:
+
+    logger.info(f"🟦 Job {job_id}: STARTED")
+
     with _JOBS_LOCK:
         _JOBS[job_id]["status"] = "running"
         _JOBS[job_id]["attempts"] = 1
@@ -131,6 +169,7 @@ def _run_job(job_id: str, req: GenerateRequest) -> None:
     mapping_path = req.mapping_path or DEFAULT_MAPPING_PATH
 
     try:
+        logger.info(f"🟦 Job {job_id}: Generating DOCX...")
         docx_bytes = _generate_docx_bytes(
             req.fsd_text,
             rag_path,
@@ -150,7 +189,10 @@ def _run_job(job_id: str, req: GenerateRequest) -> None:
             _JOBS[job_id]["result_path"] = str(out_path)
             _JOBS[job_id]["error"] = None
 
+        logger.info(f"🟩 Job {job_id}: COMPLETED")
+
     except Exception as e:
+        logger.exception(f"🟥 Job {job_id}: ERROR")
         with _JOBS_LOCK:
             _JOBS[job_id]["status"] = "done"
             _JOBS[job_id]["result_path"] = None
@@ -158,18 +200,19 @@ def _run_job(job_id: str, req: GenerateRequest) -> None:
 
 
 # ============================================================
-# Endpoints
+# ENDPOINTS (LOGGING ADDED)
 # ============================================================
 
 @app.get("/healthz")
 def healthz():
+    logger.info("Health check requested")
     return {"ok": True, "date": _today_iso()}
 
 
-# ------------------ DIRECT GENERATION ------------------------
-
 @app.post("/generate_direct")
 def generate_direct(req: GenerateRequest):
+
+    logger.info("Direct generation request received")
 
     rag_path = req.rag_path or DEFAULT_RAG_PATH
     mapping_path = req.mapping_path or DEFAULT_MAPPING_PATH
@@ -188,6 +231,8 @@ def generate_direct(req: GenerateRequest):
     with open(out_path, "wb") as f:
         f.write(docx_bytes)
 
+    logger.info(f"Direct DOCX generated at {out_path}")
+
     return FileResponse(
         str(out_path),
         media_type=(
@@ -198,11 +243,10 @@ def generate_direct(req: GenerateRequest):
     )
 
 
-# ------------------ ASYNC/BACKGROUND -------------------------
-
 @app.post("/generate")
 def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
     job_id = os.urandom(8).hex()
+    logger.info(f"Job request received → Job ID: {job_id}")
 
     with _JOBS_LOCK:
         _JOBS[job_id] = {
@@ -213,21 +257,26 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
         }
 
     background_tasks.add_task(_run_job, job_id, req)
+    logger.info(f"Job {job_id} queued")
 
     return {"job_id": job_id}
 
 
 @app.get("/generate/{job_id}")
 def get_job(job_id: str, response: Response):
+    logger.info(f"Job status requested → Job: {job_id}")
+
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
 
     if not job:
+        logger.error(f"Job {job_id} not found")
         raise HTTPException(status_code=404, detail="job_id not found")
 
     if job["status"] == "done":
         if job.get("result_path") and os.path.exists(job["result_path"]):
             p = Path(job["result_path"])
+            logger.info(f"Job {job_id} complete → returning file")
             return FileResponse(
                 str(p),
                 media_type=(
@@ -236,8 +285,10 @@ def get_job(job_id: str, response: Response):
                 ),
                 filename=p.name,
             )
+        logger.info(f"Job {job_id} complete with ERROR")
         return {"status": "done", "error": job.get("error")}
 
-    # Still processing → return 202
     response.status_code = status.HTTP_202_ACCEPTED
+    logger.info(f"Job {job_id} still running")
     return {"status": job["status"], "attempts": job.get("attempts", 0)}
+
