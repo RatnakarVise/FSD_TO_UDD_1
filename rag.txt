@@ -10,80 +10,80 @@ prompt: Describe in-scope and out-of-scope items for the UDD, focusing on proces
 
 #SECTION: 3. Structure
 type: text
-description: Overview of the document's structural components.
-prompt: Provide a brief structural overview referencing main parts that follow (Table, Value Help, CDS, Function Module, Global Class, Report Program).
+description: Logical ABAP structure used as the in-memory data model for this solution. Only mention Custom structure which starts with Z or Y.
+prompt: Describe only the custom ABAP structure (and related internal tables) that the solution uses to hold upload data, processing flags, and output fields. Do NOT describe database tables, CDS views, function modules, global classes, or the report program in general; those are covered in later sections. Stay strictly focused on the ABAP structure’s role in the data model.
 
-#SECTION: 3.1. Functional Requirement
+#3.1. Functional Requirement
 type: text
-description: Functional needs to support the closure process.
-prompt: Summarize the functional requirements as plain text bullets suitable for client review.
+description: Functional needs covered specifically by the ABAP structure.Only mention Custom structure which starts with Z or Y
+prompt: Describe only the functional requirements that make this ABAP structure necessary. Focus on what business information must be held in memory at one time (e.g., file upload rows, header/item details, validation status, error messages, created PO numbers, simulation vs. actual posting indicators). Do NOT restate overall solution requirements such as “create POs using BAPI_PO_CREATE1” or “log data to Z tables”; mention them only briefly if required to explain why a particular field exists in the structure.
 
-#SECTION: 3.2. Technical Architecture
-type: text
-description: Technical structure/objects to realize the functionality.
-prompt: Summarize the target technical architecture at a high level (objects, interactions, dependencies).
+#3.2. Technical Architecture
+type: table
+description: Technical definition and layout of the ABAP structure.Only mention Custom structure which starts with Z or Y
+prompt: Create a table with all the required fields its data element and mentioned primary and secondary key.
 
 #SECTION: 4. Table
 type: text
-description: Summary of table components in this solution.
+description: Summary of table components in this solution.Only mention Custom tables which starts with Z or Y.
 prompt: Provide a short introduction before detailed subsections.
 
-#SECTION: 4.1. Functional Requirement
+#4.1. Functional Requirement
 type: text
-description: Table-related functional need.
-prompt: Describe why the custom table is needed (audit, traceability, reporting).
+description: Table-related functional need.Only mention Custom tables which starts with Z or Y.
+prompt: Describe why the custom table is needed (audit, traceability, reporting). 
 
-#SECTION: 4.2. Data Source
-type: text
-description: Data source for table.
-prompt: Identify the data sources that populate or reference this table (EKKO, EKPO, Z*).
+#4.2. Data Source
+type: Table
+description: Data source for table.Only mention Custom tables which starts with Z or Y. 
+prompt: Create a table with all the feilds and its data elements and the primary and secondary keys. 
 
-#SECTION: 4.3. Technical Architecture
+#4.3. Technical Architecture
 type: text
-description: Technical details of the custom table.
+description: Technical details of the custom table.Only mention Custom tables which starts with Z or Y.
 prompt: Describe table definition highlights, keys, foreign keys, and technical settings.
 
 #SECTION: 5. Value Help
 type: text
-description: Value help requirements.
+description: Value help requirements.Only mention Custom value help which starts with Z or Y.
 prompt: Provide the value help concept and when it’s triggered.
 
-#SECTION: 5.1. Functional Requirements
+#5.1. Functional Requirements
 type: text
-description: Functional need for value help.
+description: Functional need for value help.Only mention Custom value help which starts with Z or Y.
 prompt: Explain user scenarios requiring value help and expected behavior.
 
-#SECTION: 5.2. Data Source
+#5.2. Data Source
 type: text
-description: Data source for value help.
+description: Data source for value help.Only mention Custom value help which starts with Z or Y.
 prompt: Point to the table/view fields backing the value help.
 
 #SECTION: 6. CDS
 type: text
-description: CDS purpose and positioning.
+description: CDS purpose and positioning.Only mention Custom CDS which starts with Z or Y.
 prompt: Explain why CDS is needed and how it is consumed (ALV/fiori/other).
 
-#SECTION: 6.1. Functional Requirements
+#6.1. Functional Requirements
 type: text
-description: Functional aspects of CDS.
+description: Functional aspects of CDS.Only mention Custom CDS which starts with Z or Y.
 prompt: State user-facing outcomes the CDS should enable.
 
-#SECTION: 6.2. Data Source
-type: text
-description: CDS data sources and associations.
-prompt: Describe underlying tables and key associations.
+#6.2. Data Source
+type: table
+description: CDS data sources and associations.Only mention Custom CDS which starts with Z or Y.
+prompt: Create table underlying tables and key associations, with all the required fields
 
 #SECTION: 7. Function Module
 type: text
 description: Purpose of the function module in this solution.
 prompt: Describe when this FM is called and what it returns.
 
-#SECTION: 7.1. Functional Requirement
+#7.1. Functional Requirement
 type: text
 description: Functional need addressed by FM.
 prompt: Summarize business calculation or validation achieved by FM.
 
-#SECTION: 7.2. Data Source
+#7.2. Data Source
 type: text
 description: Inputs/Outputs/Exceptions of FM.
 prompt: List parameters and exceptions in prose or a small list.
@@ -93,37 +93,37 @@ type: text
 description: Role of the global class.
 prompt: Provide an overview of responsibilities (fetch, validate, close, log, display).
 
-#SECTION: 8.1. Overview
+#8.1. Overview
 type: text
 description: High-level role.
 prompt: Summarize responsibilities and lifecycle.
 
-#SECTION: 8.2. Class Architecture
+#8.2. Class Architecture
 type: text
 description: Structure and interfaces.
 prompt: Describe public visibility, optional interface, and inheritance.
 
-#SECTION: 8.3. Attributes
+#8.3. Attributes
 type: text
 description: Data kept in memory.
 prompt: Describe the key internal attributes and their intent.
 
-#SECTION: 8.4. Methods
+#8.4. Methods
 type: text
 description: Method groups without listing names individually.
 prompt: Summarize method groups by purpose (initialization, fetch, validate, close, log, display, process, commit).
 
-#SECTION: 8.5. Example Class Usage in Report
+#8.5. Example Class Usage in Report
 type: text
 description: How the report uses the class.
 prompt: Provide a short example narrative of instantiation and calls (no code required).
 
-#SECTION: 8.6. Exception Handling
+#8.6. Exception Handling
 type: text
 description: Exceptions at class-level.
 prompt: Describe exception categories and handling approach.
 
-#SECTION: 8.7. Benefits of Class Design
+#8.7. Benefits of Class Design
 type: text
 description: Benefits in OO terms.
 prompt: List benefits such as encapsulation, reuse, maintainability, extensibility.
@@ -133,37 +133,37 @@ type: text
 description: Role of the report.
 prompt: Provide an overview of the report driver.
 
-#SECTION: 9.1. Functional Requirement
+#9.1. Functional Requirement
 type: text
 description: What the report must enable.
 prompt: State selection-driven closure and ALV interaction.
 
-#SECTION: 9.2. Data Source
+#9.2. Data Source
 type: text
 description: Tables and BAPIs used.
 prompt: Mention EKKO/EKPO, ZPO_CLOSE_LOG, BAPI_PO_CHANGE, BAPI_TRANSACTION_COMMIT.
 
-#SECTION: 9.3. Technical Architecture (Key Logic)
+#9.3. Technical Architecture (Key Logic)
 type: text
 description: Core processing steps.
 prompt: Summarize the processing blocks that follow (selection screen, processing, ALV, includes).
 
-#SECTION: 9.3.a Selection Screen
+#9.4 Selection Screen
 type: text
 description: Selection screen details.
 prompt: Describe fields, defaults, simulate checkbox.
 
-#SECTION: 9.3.b Processing Logic
+#9.5 Processing Logic
 type: text
 description: Runtime processing.
 prompt: Summarize fetch, compute open qty, validate, BAPI change, commit, log.
 
-#SECTION: 9.3.c ALV Output Columns
+#9.6 ALV Output Columns
 type: text
 description: Output layout.
 prompt: Describe columns and behavior (select, status message).
 
-#SECTION: 9.3.d Include Programs
+#9.7 Include Programs
 type: text
 description: Includes used by the report.
 prompt: Mention TOP, SEL, F01, ALV purpose in one paragraph.
